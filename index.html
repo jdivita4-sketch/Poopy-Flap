@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toilet Rush — Poop Pipe Flyer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: #1a1510;
+      font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100%;
+      padding: 12px;
+    }
+
+    #gameShell {
+      position: relative;
+      border-radius: 20px;
+      padding: 14px;
+      font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: linear-gradient(145deg, #f5f0e8 0%, #d4e8f0 40%, #c8dce8 100%);
+      box-shadow:
+        0 0 0 6px #8b7355,
+        0 0 0 10px #e8dcc8,
+        0 20px 50px rgba(0, 0, 0, 0.45),
+        inset 0 2px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    #gameShell::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 14px;
+      border: 2px dashed rgba(139, 115, 85, 0.25);
+      pointer-events: none;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 12px;
+      box-shadow:
+        inset 0 0 80px rgba(180, 200, 220, 0.35),
+        inset 0 -40px 100px rgba(100, 140, 160, 0.15);
+    }
+
+    canvas:focus {
+      outline: 3px solid rgba(74, 55, 40, 0.45);
+      outline-offset: 2px;
+    }
+
+    #hud {
+      position: absolute;
+      top: 22px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6b5a4a;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #hud .hudBlock {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      line-height: 1.2;
+    }
+
+    #hud .hudBlock:last-child {
+      align-items: flex-end;
+    }
+
+    #hud .hudLabel {
+      opacity: 0.88;
+    }
+
+    #hud .hudNum {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: none;
+      color: #3d2e22;
+    }
+
+    #help {
+      position: absolute;
+      bottom: 24px;
+      left: 18px;
+      right: 18px;
+      transform: none;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      line-height: 1.35;
+      color: #5c4a3a;
+      opacity: 0.92;
+      text-align: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #splatLayer {
+      position: absolute;
+      inset: 14px;
+      border-radius: 12px;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .splat-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(2px);
+      opacity: 0;
+      animation: splatIn 0.35s ease-out forwards;
+    }
+
+    @keyframes splatIn {
+      from {
+        transform: scale(0.2);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 0.92;
+      }
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 14px;
+      border-radius: 12px;
+      background: rgba(40, 32, 28, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 10;
+      color: #f5ebe0;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #overlay h1 {
+      font-family: inherit;
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #e8dcc8;
+    }
+
+    #overlay p {
+      font-family: inherit;
+      max-width: 300px;
+      line-height: 1.5;
+      color: #c8b8a8;
+      font-size: 0.92rem;
+      font-weight: 400;
+    }
+
+    #overlay button {
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      background: linear-gradient(180deg, #6b5344 0%, #4a3728 100%);
+      color: #f5ebe0;
+      box-shadow: 0 4px 0 #2a2018, 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    #overlay button:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #2a2018;
+    }
+
+    #overlay.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="gameShell">
+      <div id="hud">
+        <div class="hudBlock">
+          <span class="hudLabel">Score</span>
+          <span class="hudNum" id="score">0</span>
+        </div>
+        <div class="hudBlock">
+          <span class="hudLabel">Best</span>
+          <span class="hudNum" id="highScore">0</span>
+        </div>
+      </div>
+      <canvas id="c" width="420" height="640" tabindex="0" role="application" aria-label="Toilet Rush game"></canvas>
+      <div id="splatLayer" aria-hidden="true"></div>
+      <div id="help">Tap ↑ / W or ↓ / S — each tap is one hop (no holding). Click canvas if keys ignore you.</div>
+      <div id="overlay" class="hidden">
+        <h1 id="overlayTitle">Toilet Rush</h1>
+        <p id="overlayMsg">Press Space or Enter to start. Use ↑ and ↓ to steer your… passenger.</p>
+        <button type="button" id="btnStart">Flush &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const scoreEl = document.getElementById("score");
+  const highScoreEl = document.getElementById("highScore");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayMsg = document.getElementById("overlayMsg");
+  const btnStart = document.getElementById("btnStart");
+  const splatLayer = document.getElementById("splatLayer");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  const COLORS = {
+    bowlTop: "#e8f2f8",
+    bowlDeep: "#b8d4e8",
+    bowlShadow: "#8eb8d0",
+    rim: "#f8fafc",
+    rimEdge: "#c8d8e8",
+    floor: "#d4c4b0",
+    floorDark: "#a89880",
+    waterShine: "rgba(255,255,255,0.35)",
+    pipeBody: "#2d8a3e",
+    pipeBodyDark: "#1a5c28",
+    pipeLip: "#1e6b2e",
+    pipeHighlight: "#5ecf6e",
+    pipeRim: "#f0f8f0",
+    pipeRimShadow: "#b8d8c0",
+  };
+
+  let state = "menu";
+  let score = 0;
+  let frames = 0;
+
+  const STORAGE_KEY = "toiletRushBest";
+
+  const player = {
+    x: W * 0.28,
+    y: H * 0.45,
+    vy: 0,
+  };
+
+  const PLAYER_HIT_R = 29;
+  const PIPE_GAP_COLLISION_INSET = 5;
+  const PIPE_HIT_X_PAD = 3;
+
+  const GRAVITY = 0.62;
+  const JUMP_UP = -9.2;
+  const JUMP_DOWN = 9.2;
+  const MAX_VY = 11.5;
+  const PIPE_GAP = 176;
+  const PIPE_W = 72;
+  const PIPE_SPEED = 3.85;
+  const SPAWN_EVERY = 98;
+
+  let pipes = [];
+
+  function loadHighScore() {
+    const v = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
+    return Number.isFinite(v) && v >= 0 ? v : 0;
+  }
+
+  let highScore = loadHighScore();
+  highScoreEl.textContent = String(highScore);
+
+  function resetGame() {
+    score = 0;
+    frames = 0;
+    scoreEl.textContent = "0";
+    player.y = H * 0.45;
+    player.vy = 0;
+    pipes = [];
+    clearSplats();
+  }
+
+  function clearSplats() {
+    splatLayer.innerHTML = "";
+  }
+
+  function splatScreen() {
+    const colors = ["#5c4033", "#6b4423", "#4a3020", "#8b5a2b", "#3d2817"];
+    for (let i = 0; i < 18; i++) {
+      const el = document.createElement("div");
+      el.className = "splat-blob";
+      const size = 40 + Math.random() * 120;
+      el.style.width = size + "px";
+      el.style.height = size * (0.7 + Math.random() * 0.5) + "px";
+      el.style.left = Math.random() * 85 + "%";
+      el.style.top = Math.random() * 85 + "%";
+      el.style.background = `radial-gradient(ellipse at 30% 30%, ${colors[i % colors.length]}ee, ${colors[(i + 2) % colors.length]})`;
+      el.style.animationDelay = (Math.random() * 0.08) + "s";
+      splatLayer.appendChild(el);
+    }
+    for (let j = 0; j < 8; j++) {
+      const s = document.createElement("div");
+      s.textContent = "💩";
+      s.style.position = "absolute";
+      s.style.fontSize = (20 + Math.random() * 36) + "px";
+      s.style.left = Math.random() * 90 + "%";
+      s.style.top = Math.random() * 90 + "%";
+      s.style.opacity = "0";
+      s.style.animation = "splatIn 0.4s ease-out forwards";
+      s.style.animationDelay = (0.05 + Math.random() * 0.15) + "s";
+      splatLayer.appendChild(s);
+    }
+  }
+
+  function spawnPipe() {
+    const margin = 90;
+    const minY = margin + PIPE_GAP / 2;
+    const maxY = H - margin - PIPE_GAP / 2;
+    const gapCenter = minY + Math.random() * (maxY - minY);
+    pipes.push({
+      x: W + PIPE_W,
+      gapCenter,
+      passed: false,
+    });
+  }
+
+  function drawBowlBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, COLORS.bowlTop);
+    g.addColorStop(0.45, COLORS.bowlDeep);
+    g.addColorStop(1, COLORS.bowlShadow);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = COLORS.waterShine;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.35, H * 0.25, W * 0.5, H * 0.35, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const tile = 28;
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += tile) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 0; y < H; y += tile) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawFloor() {
+    const fh = 56;
+    const g = ctx.createLinearGradient(0, H - fh, 0, H);
+    g.addColorStop(0, COLORS.floor);
+    g.addColorStop(1, COLORS.floorDark);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, H - fh, W, fh);
+
+    ctx.fillStyle = "rgba(90,70,50,0.15)";
+    for (let x = 0; x < W; x += 14) {
+      ctx.fillRect(x, H - fh, 6, fh);
+    }
+  }
+
+  function drawPlumberPipe(px, topHeight, bottomY, fromTop) {
+    const w = PIPE_W;
+    const lipH = 26;
+    const bodyColor = COLORS.pipeBody;
+    const dark = COLORS.pipeBodyDark;
+
+    if (fromTop) {
+      ctx.fillStyle = bodyColor;
+      ctx.fillRect(px, 0, w, topHeight);
+      ctx.fillStyle = dark;
+      ctx.fillRect(px + w - 10, 0, 8, topHeight);
+
+      ctx.fillStyle = COLORS.pipeLip;
+      ctx.fillRect(px - 4, topHeight - lipH, w + 8, lipH);
+      ctx.fillStyle = COLORS.pipeRim;
+      ctx.fillRect(px - 4, topHeight - lipH, w + 8, 8);
+      ctx.fillStyle = COLORS.pipeRimShadow;
+      ctx.fillRect(px - 4, topHeight - lipH + 6, w + 8, 4);
+
+      ctx.strokeStyle = COLORS.pipeHighlight;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px + 8, 8);
+      ctx.lineTo(px + 8, topHeight - lipH);
+      ctx.stroke();
+    } else {
+      const pipeTop = bottomY;
+      const pipeH = H - pipeTop;
+      ctx.fillStyle = bodyColor;
+      ctx.fillRect(px, pipeTop, w, pipeH);
+      ctx.fillStyle = dark;
+      ctx.fillRect(px + w - 10, pipeTop, 8, pipeH);
+
+      ctx.fillStyle = COLORS.pipeLip;
+      ctx.fillRect(px - 4, pipeTop, w + 8, lipH);
+      ctx.fillStyle = COLORS.pipeRim;
+      ctx.fillRect(px - 4, pipeTop + lipH - 8, w + 8, 8);
+      ctx.fillStyle = COLORS.pipeRimShadow;
+      ctx.fillRect(px - 4, pipeTop + lipH - 12, w + 8, 4);
+
+      ctx.strokeStyle = COLORS.pipeHighlight;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px + 8, pipeTop + lipH);
+      ctx.lineTo(px + 8, H - 4);
+      ctx.stroke();
+    }
+  }
+
+  function drawPoop() {
+    const px = player.x;
+    const py = player.y;
+    const size = 58;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+
+    const outline = "#1a1410";
+    const d = 3;
+    const ring = [
+      [-d, -d],
+      [0, -d],
+      [d, -d],
+      [-d, 0],
+      [d, 0],
+      [-d, d],
+      [0, d],
+      [d, d],
+      [-d * 0.7, -d * 0.7],
+      [d * 0.7, d * 0.7],
+    ];
+    ctx.save();
+    ctx.globalAlpha = 1;
+    for (const [ox, oy] of ring) {
+      ctx.fillStyle = outline;
+      ctx.fillText("💩", px + ox, py + oy);
+    }
+    ctx.fillStyle = "#000";
+    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+    ctx.fillText("💩", px, py);
+    ctx.restore();
+  }
+
+  function circleRectOverlap(cx, cy, cr, rx, ry, rw, rh) {
+    const nx = Math.max(rx, Math.min(cx, rx + rw));
+    const ny = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - nx;
+    const dy = cy - ny;
+    return dx * dx + dy * dy < cr * cr;
+  }
+
+  function hitPipe(p) {
+    const px = p.x;
+    const topH = p.gapCenter - PIPE_GAP / 2;
+    const botY = p.gapCenter + PIPE_GAP / 2;
+    const w = PIPE_W;
+    const lip = 4;
+    const inset = PIPE_GAP_COLLISION_INSET;
+    const rx = px - lip - PIPE_HIT_X_PAD;
+    const rw = w + lip * 2 + PIPE_HIT_X_PAD * 2;
+
+    const rects = [
+      { x: rx, y: 0, w: rw, h: topH + inset },
+      { x: rx, y: botY - inset, w: rw, h: H - botY + inset },
+    ];
+
+    for (const r of rects) {
+      if (circleRectOverlap(player.x, player.y, PLAYER_HIT_R, r.x, r.y, r.w, r.h)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function update() {
+    if (state !== "play") return;
+
+    player.vy += GRAVITY;
+    player.vy = Math.max(-MAX_VY, Math.min(MAX_VY, player.vy));
+    player.y += player.vy;
+
+    const margin = PLAYER_HIT_R;
+    if (player.y < margin || player.y > H - 56 - margin) {
+      gameOver();
+      return;
+    }
+
+    if (frames % SPAWN_EVERY === 0) spawnPipe();
+
+    for (const p of pipes) {
+      p.x -= PIPE_SPEED;
+    }
+    pipes = pipes.filter((p) => p.x > -PIPE_W - 20);
+
+    for (const p of pipes) {
+      if (!p.passed && p.x + PIPE_W < player.x) {
+        p.passed = true;
+        score++;
+        scoreEl.textContent = String(score);
+      }
+      if (hitPipe(p)) {
+        gameOver();
+        return;
+      }
+    }
+
+    frames++;
+  }
+
+  function draw() {
+    drawBowlBackground();
+
+    for (const p of pipes) {
+      const topH = p.gapCenter - PIPE_GAP / 2;
+      const botY = p.gapCenter + PIPE_GAP / 2;
+      drawPlumberPipe(p.x, topH, botY, true);
+      drawPlumberPipe(p.x, topH, botY, false);
+    }
+
+    drawFloor();
+    if (state === "play" || state === "menu" || state === "over") drawPoop();
+  }
+
+  function gameOver() {
+    state = "over";
+    splatScreen();
+    const prevBest = highScore;
+    const beatBest = score > prevBest;
+    if (beatBest) {
+      highScore = score;
+      localStorage.setItem(STORAGE_KEY, String(highScore));
+      highScoreEl.textContent = String(highScore);
+    }
+    overlayTitle.textContent = "Splat!";
+    overlayMsg.textContent =
+      "You hit the plumbing. Score: " +
+      score +
+      (beatBest ? " — new best!" : "") +
+      ". Best: " +
+      highScore +
+      ". Try again?";
+    overlay.classList.remove("hidden");
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function focusGame() {
+    try {
+      canvas.focus({ preventScroll: true });
+    } catch (_) {
+      canvas.focus();
+    }
+    if (document.activeElement !== canvas && typeof window.focus === "function") {
+      window.focus();
+    }
+  }
+
+  function startPlay() {
+    resetGame();
+    state = "play";
+    overlay.classList.add("hidden");
+    requestAnimationFrame(focusGame);
+  }
+
+  function showMenu() {
+    state = "menu";
+    overlayTitle.textContent = "Toilet Rush";
+    overlayMsg.textContent = "Each ↑/W or ↓/S tap is one stiff hop (like Flappy Bird). Space or Enter to start. Use a normal browser if keys do nothing.";
+    overlay.classList.remove("hidden");
+  }
+
+  function isSteerUp(e) {
+    return (
+      e.code === "ArrowUp" ||
+      e.code === "KeyW" ||
+      e.key === "ArrowUp" ||
+      e.key === "w" ||
+      e.key === "W"
+    );
+  }
+
+  function isSteerDown(e) {
+    return (
+      e.code === "ArrowDown" ||
+      e.code === "KeyS" ||
+      e.key === "ArrowDown" ||
+      e.key === "s" ||
+      e.key === "S"
+    );
+  }
+
+  function onKeyDown(e) {
+    if (isSteerUp(e) || isSteerDown(e)) {
+      if (state === "play" && !e.repeat) {
+        if (isSteerUp(e)) player.vy = JUMP_UP;
+        else player.vy = JUMP_DOWN;
+      }
+      e.preventDefault();
+    }
+    if (e.code === "Space" || e.code === "Enter") {
+      if (state === "menu" || state === "over") startPlay();
+      e.preventDefault();
+    }
+  }
+
+  const keyOpts = { capture: true };
+  document.addEventListener("keydown", onKeyDown, keyOpts);
+
+  canvas.addEventListener("pointerdown", () => {
+    if (state === "play") focusGame();
+  });
+
+  btnStart.addEventListener("click", () => {
+    if (state === "menu" || state === "over") startPlay();
+  });
+
+  resetGame();
+  showMenu();
+  requestAnimationFrame(loop);
+})();
+  </script>
+</body>
+</html>
